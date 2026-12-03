@@ -5,8 +5,8 @@ citas, historial médico y administración de usuarios.
 
 > **Estado:** SPA desplegada en Vercel y funcional, pero **todavía trabaja con datos de
 > ejemplo en el cliente**. El backend existe y está completo en la rama
-> [`feature/backend`](../../tree/feature/backend), pero aún no hay un servicio en la nube
-> donde desplegarlo, así que el frontend no consume la API.
+> [`feature/backend`](https://github.com/LuisPerez99/UHospital/tree/feature/backend), pero
+> aún no hay un servicio en la nube donde desplegarlo, así que el frontend no consume la API.
 
 ## Stack
 

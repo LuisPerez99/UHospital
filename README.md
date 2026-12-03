@@ -1,5 +1,7 @@
 # UHospital — frontend
 
+**Demo:** [u-hospital.vercel.app](https://u-hospital.vercel.app/)
+
 Aplicación web para la gestión de un hospital: inicio de sesión por roles, agenda de
 citas, historial médico y administración de usuarios.
 
@@ -30,6 +32,18 @@ citas, historial médico y administración de usuarios.
 
 Las rutas viven bajo `/dashboard/{admin,doctor,paciente}` y los dashboards se cargan con
 `React.lazy` para reducir el bundle inicial.
+
+## Cuentas de prueba
+
+La demo no tiene backend, así que puedes entrar con cualquiera de estos usuarios de ejemplo:
+
+| Rol | Correo | Contraseña |
+| --- | --- | --- |
+| Administrador | `admin@example.com` | `adminpassword` |
+| Doctor | `doctor1@example.com` | `doctorpassword` |
+| Paciente | `patient1@example.com` | `patientpassword` |
+
+Están definidos en [`src/data/users.ts`](frontend/src/data/users.ts).
 
 ## Cómo funciona hoy
 

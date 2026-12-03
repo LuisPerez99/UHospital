@@ -5,7 +5,8 @@ roles, pacientes, médicos y administradores.
 
 > **Estado:** API completa y probada en local. **Todavía no está desplegada**, así que el
 > frontend de la rama `develop` sigue funcionando con datos de ejemplo. Este README cubre
-> solo el backend; el del frontend está en [`develop`](../../tree/develop).
+> solo el backend; el del frontend está en
+> [`develop`](https://github.com/LuisPerez99/UHospital/tree/develop).
 
 ## Stack
 

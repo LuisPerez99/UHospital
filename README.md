@@ -1,66 +1,66 @@
-# UHospital — sistema de gestión hospitalaria
+# UHospital — backend
 
-Aplicación full-stack para la administración de un hospital: registro y autenticación de
-usuarios con roles, agenda de citas, historial médico y administración de pacientes y
-médicos.
+API REST en **Go** para la gestión de un hospital: registro y autenticación de usuarios con
+roles, pacientes, médicos y administradores.
 
-**Backend:** Go + Gin + MySQL · **Frontend:** React + TypeScript + Vite + Tailwind
+> **Estado:** API completa y probada en local. **Todavía no está desplegada**, así que el
+> frontend de la rama `develop` sigue funcionando con datos de ejemplo. Este README cubre
+> solo el backend; el del frontend está en [`develop`](../../tree/develop).
 
 ## Stack
 
 | Capa | Tecnología |
 | --- | --- |
-| Backend | Go 1.25, Gin, JWT (`golang-jwt/v5`), bcrypt |
-| Base de datos | MySQL 8 |
-| Frontend | React 19, TypeScript, Vite, Tailwind CSS, React Router |
-| Infraestructura | Docker, Docker Compose, GitHub Actions |
+| Lenguaje | Go 1.25 |
+| Framework HTTP | Gin |
+| Base de datos | MySQL 8 (`database/sql`) |
+| Autenticación | JWT (`golang-jwt/v5`) + bcrypt |
+| Contenedores | Docker, Docker Compose |
 | Pruebas | `go test`, `httptest` |
 
 ## Arquitectura
 
 ```
-┌──────────────────────────┐
-│  React + Vite + Tailwind │
-│  (SPA, :5173 en dev)     │
-└────────────┬─────────────┘
-             │ HTTP + JWT (Bearer)
-┌────────────▼─────────────┐
-│      Gin API (:8080)     │
-│  middleware JWT · CORS   │
-│  users · auth · db       │
-└────────────┬─────────────┘
-             │ database/sql
-┌────────────▼─────────────┐
-│         MySQL 8          │
-│  usuarios · paciente     │
-│  doctor · administrador  │
-└──────────────────────────┘
+        HTTP + JSON
+            │
+┌───────────▼────────────┐
+│      Gin API (:8080)   │
+│  CORS · middleware JWT │
+│  users · auth · db     │
+└───────────┬────────────┘
+            │ database/sql
+┌───────────▼────────────┐
+│        MySQL 8         │
+│  usuarios · paciente   │
+│  doctor · administrador│
+└────────────────────────┘
 ```
 
-## Roles
+## Autenticación y roles
 
-| Rol | Acceso |
-| --- | --- |
-| `administrador` | Gestión completa: usuarios, médicos, pacientes |
-| `doctor` | Consulta de pacientes, historial y citas |
-| `paciente` | Perfil propio, historial y citas |
-
-El rol viaja dentro del JWT (`role`) y se valida en el middleware de autorización.
+- La contraseña se guarda con **bcrypt**; nunca se devuelve en las respuestas.
+- El login emite un **JWT** firmado con `JWT_SECRET` que incluye `user_id`, `username`,
+  `email` y `role`.
+- El middleware `middleware/auth.go` valida el token y expone el rol al handler.
+- Roles: `administrador` (gestión completa), `doctor` y `paciente`.
 
 ## Endpoints
 
+Todas las rutas cuelgan de `/api/users`.
+
 | Método | Ruta | Descripción |
 | --- | --- | --- |
-| POST | `/users/login` | Autentica y devuelve el JWT con el rol |
-| POST | `/users/register/admin` | Registra usuario + ficha de administrador |
-| POST | `/users/register/doctor` | Registra usuario + ficha de doctor |
-| POST | `/users/register/paciente` | Registra usuario + ficha de paciente |
-| GET | `/health` | Estado del servicio |
+| POST | `/api/users/login` | Autentica y devuelve el JWT con el rol |
+| POST | `/api/users/register/admin` | Registra usuario + ficha de administrador |
+| POST | `/api/users/register/doctor` | Registra usuario + ficha de doctor |
+| POST | `/api/users/register/paciente` | Registra usuario + ficha de paciente |
+| GET | `/ping` | Health check simple |
+| GET | `/` | Mensaje de bienvenida |
 
-Ejemplo de login:
+### Ejemplo de login
 
 ```bash
-curl -X POST http://localhost:8080/users/login \
+curl -X POST http://localhost:8080/api/users/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@uhospital.com","password":"SecurePass123!"}'
 ```
@@ -74,6 +74,30 @@ curl -X POST http://localhost:8080/users/login \
 }
 ```
 
+### Ejemplo de registro
+
+```bash
+curl -X POST http://localhost:8080/api/users/register/paciente \
+  -H "Content-Type: application/json" \
+  -d '{
+    "user": {
+      "email": "maria.garcia@example.com",
+      "password": "SecurePass123!",
+      "username": "maria.garcia",
+      "rol": "paciente"
+    },
+    "paciente": {
+      "nombre": "María",
+      "apellido": "García",
+      "email": "maria.garcia@example.com",
+      "fecha_nacimiento": "1992-08-15",
+      "genero": "F",
+      "telefono": "+502 5555-5555",
+      "direccion": "Zona 10, Guatemala"
+    }
+  }'
+```
+
 Documentación completa en [`docs/api.md`](docs/api.md).
 
 ## Puesta en marcha con Docker
@@ -84,7 +108,8 @@ cp .env.example .env      # ajusta las credenciales
 docker compose up --build
 ```
 
-La base de datos se inicializa sola con `src/db/backup_uhospital.sql`.
+El contenedor de MySQL inicializa el esquema desde `src/db/backup_uhospital.sql` y el
+backend espera a que la base esté saludable antes de arrancar.
 
 ### Variables de entorno
 
@@ -106,16 +131,12 @@ La base de datos se inicializa sola con `src/db/backup_uhospital.sql`.
 ## Desarrollo local
 
 ```bash
-# Backend
 cd backend
 go mod download
 go run ./src
-
-# Frontend
-cd frontend
-npm install
-npm run dev        # http://localhost:5173
 ```
+
+Requiere un MySQL accesible con el esquema de `src/db/backup_uhospital.sql`.
 
 ## Pruebas
 
@@ -124,35 +145,39 @@ cd backend
 go test ./...
 ```
 
-El flujo de CI (`.github/workflows/go.yml`) compila el proyecto en cada push a `main`.
+Hay pruebas de los servicios de usuario en `src/users/services_test.go` y `main_test.go`.
 
 ## Estructura
 
 ```
-.
-├── backend/
-│   ├── src/
-│   │   ├── main.go          # arranque, CORS, conexión a MySQL
-│   │   ├── db/              # conexión y script de inicialización
-│   │   ├── middleware/      # validación de JWT
-│   │   ├── users/           # modelos, servicios, controladores y rutas
-│   │   └── utilities/       # hash de contraseñas y JWT
-│   ├── Dockerfile
-│   └── docker-compose.yml
-├── frontend/
-│   └── src/
-│       ├── components/      # formularios, modales, tablas
-│       ├── pages/           # dashboards por rol
-│       ├── contexts/        # autenticación y configuración
-│       └── models/          # tipos compartidos
-└── docs/                    # documentación de la API
+backend/
+├── src/
+│   ├── main.go          # arranque, CORS, conexión a MySQL
+│   ├── db/              # conexión y script de inicialización
+│   ├── middleware/      # validación de JWT
+│   ├── users/           # modelos, servicios, controladores y rutas
+│   └── utilities/       # hash de contraseñas y JWT
+├── Dockerfile
+├── docker-compose.yml
+└── .env.example
 ```
 
-## Estado del proyecto
+## Despliegue pendiente
 
-- Autenticación, registro por rol y control de acceso: **completos**.
-- Administración de usuarios: **completa**.
-- Vistas de citas e historial médico: **en desarrollo** (algunas usan datos de ejemplo).
+Para conectar el frontend hace falta publicar la API y la base de datos. Opciones
+razonables para un proyecto de este tamaño:
+
+- API en un servicio con contenedores (Render, Railway, Fly.io) y MySQL gestionado.
+- Variables de entorno del proveedor en lugar del `.env`.
+- Actualizar `VITE_BACKEND_HOST` en el frontend y habilitar CORS para el dominio de Vercel.
+
+## Ramas
+
+| Rama | Contenido |
+| --- | --- |
+| `main` | Frontend publicado en Vercel |
+| `develop` | Desarrollo activo del frontend |
+| `feature/backend` | Esta rama: API en Go + MySQL |
 
 ## Autor
 
